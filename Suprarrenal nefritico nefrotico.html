@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Quiz Medicina - Windows (archivo HTML único)</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{margin:0;background:#f6f8fb;color:#0b1220;padding:20px;display:flex;align-items:center;justify-content:center;min-height:100vh}
+    .app{width:980px;max-width:100%;background:white;border-radius:12px;box-shadow:0 10px 30px rgba(8,18,40,0.08);overflow:hidden}
+    header{padding:18px 24px;border-bottom:1px solid #eef2f7;display:flex;align-items:center;justify-content:space-between}
+    h1{font-size:18px;margin:0}
+    .controls{display:flex;gap:10px;align-items:center}
+    .btn{background:#0b5cff;color:white;padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .btn.ghost{background:transparent;color:#0b1220;border:1px solid #e6eefc}
+    main{padding:22px}
+    .meta{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+    .card{background:#fbfdff;border:1px solid #eef4ff;padding:18px;border-radius:10px}
+    .question-number{font-weight:600;color:#374151}
+    .question-text{margin:8px 0 16px;font-size:16px}
+    .answers{display:grid;gap:8px}
+    .answer{padding:12px;border-radius:8px;border:1px solid #e6eefc;cursor:pointer}
+    .answer.selected{background:#eef4ff;border-color:#bcd4ff}
+    .answer.correct{background:#ecfdf5;border-color:#34d399}
+    .answer.incorrect{background:#fff1f2;border-color:#fb7185}
+    footer{display:flex;justify-content:space-between;gap:12px;padding:16px;border-top:1px solid #eef2f7}
+    .score{font-weight:700}
+    .section-list{display:flex;flex-wrap:wrap;gap:8px}
+    .section{padding:8px 10px;border-radius:999px;border:1px solid #eef2f7;background:#ffffff;cursor:pointer}
+    .section.active{background:#0b5cff;color:white}
+    .small{font-size:13px;color:#6b7280}
+    @media (max-width:640px){.meta{flex-direction:column;align-items:flex-start}}
+  </style>
+</head>
+<body>
+  <div class="app" role="application">
+    <header>
+      <h1>Quiz Medicina - endocrino / renal (archivo único)</h1>
+      <div class="controls">
+        <button id="showAnswers" class="btn">Mostrar respuestas</button>
+        <button id="reset" class="btn ghost">Reiniciar</button>
+      </div>
+    </header>
+    <main>
+      <div class="meta">
+        <div class="card" style="flex:1">
+          <div class="small">Secciones</div>
+          <div id="sections" class="section-list" style="margin-top:8px"></div>
+        </div>
+        <div style="width:220px">
+          <div class="card small" style="text-align:center">
+            <div>Progreso</div>
+            <div style="margin-top:6px"><span id="progress">0</span>/<span id="total">0</span></div>
+            <div style="margin-top:8px" class="small">Puntuación: <span id="score">0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="questionArea" class="card">
+        <div class="question-number" id="qNum">Pregunta</div>
+        <div class="question-text" id="qText"></div>
+        <div class="answers" id="answers"></div>
+      </div>
+    </main>
+    <footer>
+      <div>
+        <button id="prev" class="btn ghost">Anterior</button>
+        <button id="next" class="btn">Siguiente</button>
+      </div>
+      <div class="small">Atajos: ← anterior · → siguiente · Enter seleccionar</div>
+    </footer>
+  </div>
+
+  <script>
+    // Datos del cuestionario, agrupados en secciones. Las opciones pueden contener texto HTML mínimo si se desea.
+    const quiz = [
+      {
+        id: 'endocrino-addison', title: 'Endocrino - Addison / Cushing',
+        questions: [
+          {q: '¿Cuál es el anticuerpo más característico de la enfermedad de Addison autoinmune?',
+           choices: ['Anticuerpos anti-TSH receptor','Anticuerpos anti-21-hidroxilasa','Anticuerpos anti-GAD','Anticuerpos anti-tiroglobulina'],
+           answer: 1},
+          {q: 'Un paciente con enfermedad de Addison presenta ondas T picudas en el ECG. ¿Qué alteración esperás?',
+           choices: ['Hipopotasemia','Hiperpotasemia','Normopotasemia','Hiponatremia con hipopotasemia'],answer:1},
+          {q: '¿Cuál es la alteración del sodio más frecuente en la insuficiencia suprarrenal primaria?',
+           choices:['Hipernatremia','Sodio normal','Hiponatremia','Hipernatremia con alcalosis metabólica'],answer:2},
+          {q: 'Un paciente con insuficiencia suprarrenal primaria presenta:',
+           choices:['Hiperglucemia','Glucemia normal','Hipoglucemia','Hiperglucemia con cetosis'],answer:2},
+          {q: '¿Cuál es el perfil típico del síndrome de Cushing?',
+           choices:['Hiponatremia e hiperpotasemia','Hiponatremia e hipopotasemia','Hipernatremia e hipopotasemia','Sodio normal y potasio normal'],answer:2},
+          {q: '¿Qué patrón glucémico es característico en el síndrome de Cushing?',
+           choices:['Hipoglucemia','Hiperglucemia por resistencia a la insulina','Glucemia normal','Hipoglucemia posprandial'],answer:1}
+        ]
+      },
+
+      {
+        id: 'nefrítico', title: 'Nefrítico',
+        questions: [
+          {q:'¿Cuál de los siguientes conjuntos de síntomas es más característico del síndrome nefrítico agudo?',choices:['Proteinuria masiva, edema generalizado y lípidos elevados','Hematuria microscópica aislada y función renal normal','Hematuria, edema, hipertensión y oliguria','Poliuria, orina diluida y pérdida de potasio'],answer:2},
+          {q:'¿Cuál de los siguientes síntomas es esencial para sospechar un síndrome nefrítico?',choices:['Proteinuria mayor de 3,5 g/día','Hematuria macroscópica o microscópica con cilindros hemáticos','Nefrosis severa con hipoalbuminemia','Polidipsia y hipernatremia'],answer:1},
+          {q:'El edema del síndrome nefrítico típicamente se debe a:',choices:['Hipoalbuminemia severa','Aumento de la presión hidrostática por retención de sodio y agua','Obstrucción linfática','Aumento de la permeabilidad capilar por alergias'],answer:1},
+          {q:'¿Qué hallazgo orienta mejor al diagnóstico de síndrome nefrítico?',choices:['Orina espumosa y síndrome edematoso severo','Elevación de creatinina con hematuria y cilindros eritrocitarios','Poliuria persistente con densidad urinaria baja','Hipercalcemia con debilidad muscular'],answer:1}
+        ]
+      },
+
+      {
+        id:'nefrótico', title:'Nefrótico',
+        questions:[
+          {q:'¿Cuál de los siguientes cuadros clínicos corresponde al síndrome nefrótico?',choices:['Hematuria, hipertensión y oliguria','Proteinuria mayor a 3,5 g/día, hipoalbuminemia y edema marcado','Fiebre, dolor lumbar y piuria','Poliuria y deshidratación'],answer:1},
+          {q:'El edema del síndrome nefrótico se explica principalmente por:',choices:['Aumento de la presión hidrostática','Retención de sodio y agua por aumento de aldosterona','Hipoalbuminemia por pérdida masiva de proteínas','Obstrucción linfática por procesos tumorales'],answer:2},
+          {q:'¿Qué hallazgo urinario es característico del síndrome nefrótico?',choices:['Cilindros eritrocitarios','Piuria','Proteinuria masiva y cilindros grasos','Densidad urinaria baja persistente'],answer:2},
+          {q:'El síndrome nefrótico frecuentemente se acompaña de:',choices:['Hipocalcemia severa','Hiperkalemia marcada','Hiperlipidemia e hipercoagulabilidad','Hipoglucemia en ayunas'],answer:2}
+        ]
+      },
+
+      {
+        id:'mixtas', title:'Mixtas (comparación)',
+        questions:[
+          {q:'Un paciente consulta por edema palpebral y hematuria macroscópica. ¿Qué síndrome sospechás más?',choices:['Síndrome nefrótico','Síndrome nefrítico','Nefropatía intersticial','Pielonefritis aguda'],answer:1},
+          {q:'La proteinuria mayor a 3,5 g/día se asocia más a:',choices:['Síndrome nefrítico','Insuficiencia renal prerrenal','Síndrome nefrótico','Glomerulonefritis rápidamente progresiva'],answer:2},
+          {q:'El edema secundario a hipoalbuminemia corresponde a:',choices:['Síndrome nefrítico','Síndrome nefrótico','Pielonefritis','Lesión tubular aguda'],answer:1},
+          {q:'La hipertensión suele ser más marcada en:',choices:['Síndrome nefrótico','Síndrome nefrítico','Insuficiencia renal posrenal','Litiasis con infección'],answer:1},
+          {q:'Lipiduria y cilindros grasos - típico de:',choices:['Síndrome nefrótico','Síndrome nefrítico','Vasculitis renal','Pielonefritis'],answer:0},
+          {q:'Oliguria y hematuria con cilindros hemáticos orienta a:',choices:['Síndrome nefrítico','Síndrome nefrótico','IRA pre-renal','Lesión tubular aguda'],answer:0}
+        ]
+      }
+    ];
+
+    // Estado
+    let currentSection = 0;
+    let currentIndex = 0;
+    const userAnswers = {}; // key: sectionIndex-questionIndex => chosenIndex
+
+    // Elementos DOM
+    const sectionsEl = document.getElementById('sections');
+    const qNumEl = document.getElementById('qNum');
+    const qTextEl = document.getElementById('qText');
+    const answersEl = document.getElementById('answers');
+    const progressEl = document.getElementById('progress');
+    const totalEl = document.getElementById('total');
+    const scoreEl = document.getElementById('score');
+    const prevBtn = document.getElementById('prev');
+    const nextBtn = document.getElementById('next');
+    const resetBtn = document.getElementById('reset');
+    const showAnswersBtn = document.getElementById('showAnswers');
+
+    // Inicializar secciones
+    function renderSections(){
+      sectionsEl.innerHTML = '';
+      quiz.forEach((s,si)=>{
+        const btn = document.createElement('button');
+        btn.className = 'section' + (si===currentSection? ' active':'');
+        btn.textContent = s.title;
+        btn.onclick = ()=>{currentSection=si; currentIndex=0; render();}
+        sectionsEl.appendChild(btn);
+      });
+    }
+
+    function getTotalQuestions(){
+      return quiz.reduce((acc,s)=>acc + s.questions.length,0);
+    }
+
+    function render(){
+      renderSections();
+      const section = quiz[currentSection];
+      const question = section.questions[currentIndex];
+      qNumEl.textContent = `${section.title} — Pregunta ${currentIndex+1}`;
+      qTextEl.innerHTML = question.q;
+
+      answersEl.innerHTML = '';
+      question.choices.forEach((c,ci)=>{
+        const d = document.createElement('div');
+        d.tabIndex = 0;
+        d.className = 'answer';
+        d.innerHTML = `<strong>${String.fromCharCode(65+ci)}.</strong> ${c}`;
+        d.onclick = ()=> selectAnswer(ci);
+        d.onkeydown = (e)=>{ if(e.key === 'Enter') selectAnswer(ci); }
+        // mark selected
+        const key = `${currentSection}-${currentIndex}`;
+        const chosen = userAnswers[key];
+        if(typeof chosen !== 'undefined' && chosen === ci) d.classList.add('selected');
+        answersEl.appendChild(d);
+      });
+
+      // progress & total
+      const qNumberGlobal = computeGlobalIndex(currentSection,currentIndex)+1;
+      progressEl.textContent = qNumberGlobal;
+      totalEl.textContent = getTotalQuestions();
+      updateScoreDisplay();
+      prevBtn.disabled = (currentIndex===0 && currentSection===0);
+      nextBtn.disabled = false;
+    }
+
+    function computeGlobalIndex(sec, idx){
+      let g = 0;
+      for(let i=0;i<sec;i++) g += quiz[i].questions.length;
+      return g + idx;
+    }
+
+    function selectAnswer(choiceIndex){
+      const key = `${currentSection}-${currentIndex}`;
+      userAnswers[key] = choiceIndex;
+      // visually mark
+      render();
+    }
+
+    function updateScoreDisplay(){
+      let correct = 0, total=0;
+      quiz.forEach((s,si)=> s.questions.forEach((q,qi)=>{
+        const key = `${si}-${qi}`;
+        if(typeof userAnswers[key] !== 'undefined'){
+          total++;
+          if(userAnswers[key] === q.answer) correct++;
+        }
+      }));
+      scoreEl.textContent = `${correct} / ${quiz.reduce((a,s)=>a+s.questions.length,0)}`;
+    }
+
+    prevBtn.addEventListener('click', ()=>{
+      if(currentIndex>0) currentIndex--;
+      else if(currentSection>0){ currentSection--; currentIndex = quiz[currentSection].questions.length-1; }
+      render();
+    });
+
+    nextBtn.addEventListener('click', ()=>{
+      if(currentIndex < quiz[currentSection].questions.length-1) currentIndex++;
+      else if(currentSection < quiz.length-1){ currentSection++; currentIndex = 0; }
+      render();
+    });
+
+    resetBtn.addEventListener('click', ()=>{
+      if(confirm('Reiniciar respuestas? Se borrarán las respuestas guardadas en esta sesión.')){
+        for(const k in userAnswers) delete userAnswers[k]; currentSection=0; currentIndex=0; render();
+      }
+    });
+
+    showAnswersBtn.addEventListener('click', ()=>{
+      // Revela respuestas correctas y marca incorrectas
+      const section = quiz[currentSection];
+      const question = section.questions[currentIndex];
+      const nodes = Array.from(answersEl.children);
+      nodes.forEach((n,ci)=>{
+        n.classList.remove('selected','correct','incorrect');
+        if(ci === question.answer) n.classList.add('correct');
+        const key = `${currentSection}-${currentIndex}`;
+        if(typeof userAnswers[key] !== 'undefined' && userAnswers[key] !== question.answer){
+          nodes[userAnswers[key]]?.classList.add('incorrect');
+        }
+      });
+    });
+
+    // teclado
+    window.addEventListener('keydown',(e)=>{
+      if(e.key === 'ArrowLeft') prevBtn.click();
+      if(e.key === 'ArrowRight') nextBtn.click();
+      if(e.key >= '1' && e.key <= '4'){
+        const n = parseInt(e.key)-1; const q = quiz[currentSection].questions[currentIndex]; if(q.choices[n]) selectAnswer(n);
+      }
+    });
+
+    // inicializar
+    document.getElementById('total').textContent = getTotalQuestions();
+    render();
+
+    // Sugerencia: guardar/recuperar del localStorage para mantener respuestas en Windows
+    // Puedes habilitar esto copiando el bloque siguiente si querés persistencia entre sesiones.
+    /*
+    function saveState(){ localStorage.setItem('quizState', JSON.stringify({userAnswers, currentSection, currentIndex})); }
+    function loadState(){ const s = JSON.parse(localStorage.getItem('quizState')||'{}'); if(s.userAnswers){ Object.assign(userAnswers,s.userAnswers); currentSection = s.currentSection||0; currentIndex = s.currentIndex||0; }}
+    window.addEventListener('beforeunload', saveState);
+    loadState(); render();
+    */
+  </script>
+</body>
+</html>
